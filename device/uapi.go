@@ -843,6 +843,19 @@ func (d *ipcSetDevice) mergeWithDevice(device *Device) error {
 		}
 	}
 
+	if !d.headerProtectionKey.IsZero() {
+		paddings := []uint32{d.paddings.init, d.paddings.response, d.paddings.cookie, d.paddings.transport}
+		for i, padding := range paddings {
+			if padding < HeaderCipherNonceSize {
+				return fmt.Errorf("S%d must be more then %d to use headerProtection", i, HeaderCipherNonceSize)
+			}
+		}
+	}
+
+	if d.junk.min > d.junk.max {
+		return fmt.Errorf("jmin (%d) must not be greater than jmax (%d)", d.junk.min, d.junk.max)
+	}
+
 	device.log.Verbosef("UAPI: Updating h1 padding")
 	device.headers.init.Store(d.headers.init)
 
@@ -855,15 +868,6 @@ func (d *ipcSetDevice) mergeWithDevice(device *Device) error {
 	device.log.Verbosef("UAPI: Updating h4 padding")
 	device.headers.transport.Store(d.headers.transport)
 
-	if !d.headerProtectionKey.IsZero() {
-		paddings := []uint32{d.paddings.init, d.paddings.response, d.paddings.cookie, d.paddings.transport}
-		for i, padding := range paddings {
-			if padding < HeaderCipherNonceSize {
-				return fmt.Errorf("S%d must be more then %d to use headerProtection", i, HeaderCipherNonceSize)
-			}
-		}
-	}
-
 	device.log.Verbosef("UAPI: Updating s1 padding")
 	device.paddings.init.Store(d.paddings.init)
 
@@ -875,10 +879,6 @@ func (d *ipcSetDevice) mergeWithDevice(device *Device) error {
 
 	device.log.Verbosef("UAPI: Updating s4 padding")
 	device.paddings.transport.Store(d.paddings.transport)
-
-	if d.junk.min > d.junk.max {
-		return fmt.Errorf("jmin (%d) must not be greater than jmax (%d)", d.junk.min, d.junk.max)
-	}
 
 	device.log.Verbosef("UAPI: Updating junk min")
 	device.junk.min.Store(d.junk.min)

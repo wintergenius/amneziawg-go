@@ -58,9 +58,19 @@ func TestJunkMinGreaterThanMaxRejected(t *testing.T) {
 	if err := dev.IpcSet("jmin=600\njmax=600\n"); err != nil {
 		t.Fatalf("equal jmin==jmax failed: %v", err)
 	}
-	// jmin > jmax must be rejected and leave device state untouched.
-	if err := dev.IpcSet("jc=9\njmin=700\njmax=600\n"); err == nil {
+	// jmin > jmax must be rejected atomically without mutating headers, paddings, or junk.
+	if err := dev.IpcSet("h1=100\ns1=12\ns4=20\n"); err != nil {
+		t.Fatalf("baseline header/padding config failed: %v", err)
+	}
+	wantH1 := dev.headers.init.Load()
+	if err := dev.IpcSet("h1=200\ns1=40\ns4=64\njc=9\njmin=700\njmax=600\n"); err == nil {
 		t.Fatal("expected error for jmin > jmax")
+	}
+	if dev.headers.init.Load() != wantH1 {
+		t.Fatalf("rejected config mutated h1: got %+v, want %+v", dev.headers.init.Load(), wantH1)
+	}
+	if dev.paddings.init.Load() != 12 || dev.paddings.transport.Load() != 20 {
+		t.Fatalf("rejected config mutated paddings: s1=%d s4=%d, want 12/20", dev.paddings.init.Load(), dev.paddings.transport.Load())
 	}
 	if dev.junk.count.Load() != 2 || dev.junk.min.Load() != 600 || dev.junk.max.Load() != 600 {
 		t.Fatalf("rejected config mutated device: jc=%d jmin=%d jmax=%d", dev.junk.count.Load(), dev.junk.min.Load(), dev.junk.max.Load())
